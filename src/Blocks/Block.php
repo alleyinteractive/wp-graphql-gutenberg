@@ -204,7 +204,13 @@ class Block implements ArrayAccess {
 		if ( 'core/block' === $data['blockName'] && isset( $data['attrs']['ref'] ) ) {
 			$reusable_post = get_post( absint( $data['attrs']['ref'] ) );
 
-			if ( ! empty( $reusable_post ) ) {
+			// Same conditions as render_block_core_block() in WordPress core.
+			if (
+				! empty( $reusable_post )
+				&& 'wp_block' === $reusable_post->post_type
+				&& 'publish' === $reusable_post->post_status
+				&& empty( $reusable_post->post_password )
+			) {
 				$inner_blocks = parse_blocks( $reusable_post->post_content );
 			}
 		}
