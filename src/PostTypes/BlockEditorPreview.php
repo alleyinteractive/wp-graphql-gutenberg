@@ -204,21 +204,32 @@ class BlockEditorPreview {
 			register_rest_route('wp-graphql-gutenberg/v1', '/block-editor-previews/batch', [
 				'methods'             => 'POST',
 				'callback'            => function ( WP_REST_Request $request ) {
-					Registry::update_registry( Registry::normalize( $request->get_param( 'block_types' ) ) );
-					$registry = Registry::get_registry();
+					// Same capability as the /block-registry route.
+					if ( current_user_can( 'edit_others_posts' ) ) {
+						Registry::update_registry( Registry::normalize( $request->get_param( 'block_types' ) ) );
+					}
 
 					$batch = $request->get_param( 'batch' );
 
 					foreach ( $batch as $post_id => $data ) {
+						// The editor also sends IDs that aren't editable posts, such as templates, so skip instead of failing.
+						if ( ! current_user_can( 'edit_post', $post_id ) ) {
+							continue;
+						}
+
 						foreach ( $data['blocksByCoreBlockId'] as $core_block_id => $post_content ) {
-							$result = self::insert_preview( $core_block_id, $post_id, $post_content, $registry );
+							if ( ! current_user_can( 'edit_post', $core_block_id ) ) {
+								continue;
+							}
+
+							$result = self::insert_preview( $core_block_id, $post_id, $post_content );
 
 							if ( is_wp_error( $result ) ) {
 								return $result;
 							}
 						}
 
-						$result = self::insert_preview( $post_id, $post_id, $data['blocks'], $registry );
+						$result = self::insert_preview( $post_id, $post_id, $data['blocks'] );
 
 						if ( is_wp_error( $result ) ) {
 							return $result;
